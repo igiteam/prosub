@@ -53,6 +53,36 @@
       overflow: hidden;
     }
 
+    /* Dark / Black Scrollbars */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #1f2533 #06070a;
+    }
+
+    *::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+      background: #06070a;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: #06070a;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: #1c2230;
+      border-radius: 6px;
+      border: 2px solid #06070a;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+      background: #2c354b;
+    }
+
+    *::-webkit-scrollbar-corner {
+      background: #06070a;
+    }
+
     .app {
       display: grid;
       grid-template-rows: auto 1fr;
@@ -236,6 +266,21 @@
       gap: 8px;
     }
 
+    .drop-placeholder {
+      height: 46px;
+      border: 1.5px dashed var(--accent);
+      background: var(--accent-soft);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--accent);
+      pointer-events: none;
+      flex-shrink: 0;
+    }
+
     .cue-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -253,7 +298,8 @@
     }
 
     .cue-card.dragging {
-      opacity: 0.45;
+      opacity: 0.4;
+      border-style: dashed;
     }
 
     .cue-card-head {
@@ -375,13 +421,16 @@
       justify-content: center;
     }
 
-    video, canvas.demo-video {
+    .stage > video,
+    .stage > canvas.demo-video {
       max-width: 100%;
       max-height: 100%;
-      width: 100%;
-      height: 100%;
+      width: auto;
+      height: auto;
+      aspect-ratio: 16 / 9;
       object-fit: contain;
       display: block;
+      margin: auto;
     }
 
     .live-sub-overlay {
@@ -502,6 +551,27 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       overflow: auto;
+      scrollbar-color: #181d29 #050608;
+    }
+
+    .timeline-scroll::-webkit-scrollbar {
+      width: 11px;
+      height: 11px;
+      background: #050608;
+    }
+
+    .timeline-scroll::-webkit-scrollbar-track {
+      background: #050608;
+    }
+
+    .timeline-scroll::-webkit-scrollbar-thumb {
+      background: #181d29;
+      border-radius: 6px;
+      border: 2px solid #050608;
+    }
+
+    .timeline-scroll::-webkit-scrollbar-thumb:hover {
+      background: #283146;
     }
 
     .timeline-canvas-inner {
@@ -551,6 +621,7 @@
       font-family: var(--mono);
       font-size: 10px;
       color: #64748b;
+      cursor: pointer;
     }
 
     .track-lane {
@@ -613,20 +684,32 @@
       position: absolute;
       top: 0;
       bottom: 0;
+      width: 14px;
+      margin-left: -6px;
+      z-index: 12;
+      cursor: ew-resize;
+      touch-action: none;
+      display: flex;
+      justify-content: center;
+    }
+
+    .playhead-line::after {
+      content: "";
       width: 2px;
+      height: 100%;
       background: #f43f5e;
-      z-index: 10;
       pointer-events: none;
     }
 
     .playhead-head {
       position: absolute;
       top: 0;
-      left: -5px;
+      left: 1px;
       width: 12px;
       height: 10px;
       background: #f43f5e;
       clip-path: polygon(0 0, 100% 0, 50% 100%);
+      pointer-events: none;
     }
 
     /* Export Modal */
@@ -747,7 +830,7 @@
       <div class="right-column">
         <section class="video-pane">
           <div class="stage" id="videoStage">
-            <video id="videoEl" playsinline preload="auto"></video>
+            <video id="videoEl" playsinline preload="auto" style="display:none;"></video>
             <canvas id="demoCanvas" class="demo-video" width="1280" height="720"></canvas>
 
             <div class="live-sub-overlay" id="liveSubOverlay">
@@ -778,7 +861,7 @@
 
         <section class="timeline-pane" id="timelinePane">
           <div class="timeline-header">
-            <span>TIMELINE — Drag clips to move, drag edges to trim, scroll or zoom (Ctrl/Cmd + Wheel)</span>
+            <span>TIMELINE — Drag red playhead or clips, drag edges to trim, scroll or zoom (Ctrl/Cmd + Wheel)</span>
             <div class="timeline-controls-right">
               <label class="inline-field">
                 <span>Zoom</span>
@@ -790,9 +873,9 @@
           <div class="timeline-scroll" id="timelineScroll">
             <div class="timeline-canvas-inner" id="timelineInner">
               <div class="ruler" id="timelineRuler"></div>
-              <div class="film-strip-band" id="filmStripBand">FILM TRACK • SCROLL TO SCRUB / ZOOM TO INSPECT FRAMES</div>
+              <div class="film-strip-band" id="filmStripBand">FILM TRACK • DRAG PLAYHEAD OR SCRUB</div>
               <div class="track-lane" id="trackLane"></div>
-              <div class="playhead-line" id="playheadLine">
+              <div class="playhead-line" id="playheadLine" title="Drag to scrub timeline">
                 <div class="playhead-head"></div>
               </div>
             </div>
@@ -862,8 +945,15 @@
       let duration = 60;
       let pxPerSec = 90;
       let lastTs = performance.now();
-      let draggedCueIndex = null;
+
+      // Left cue list drag-and-drop state with landing zone
+      let draggedCueId = null;
+      let dropTargetCueId = null;
+      let dropAfterTarget = false;
+
+      // Timeline clip & playhead drag state
       let timelineDrag = null;
+      let isScrubbingPlayhead = false;
       let paneResizeState = null;
 
       let cues = [
@@ -940,6 +1030,12 @@
         updateLiveSubtitle();
       }
 
+      function seekFromClientX(clientX) {
+        const rect = timelineInner.getBoundingClientRect();
+        const x = clientX - rect.left;
+        seekTo(x / pxPerSec);
+      }
+
       function setPlaying(play) {
         isPlaying = Boolean(play);
         btnPlayToggle.textContent = isPlaying ? 'Pause' : 'Play';
@@ -998,6 +1094,37 @@
         });
       }
 
+      function createPlaceholderElement() {
+        const ph = document.createElement('div');
+        ph.className = 'drop-placeholder';
+        ph.textContent = 'Drop cue here';
+        return ph;
+      }
+
+      function clearDropPlaceholders() {
+        cueListEl.querySelectorAll('.drop-placeholder').forEach((el) => el.remove());
+      }
+
+      function applyReorderById(sourceId, targetId, after) {
+        if (!sourceId || sourceId === targetId) return;
+        const fromIdx = cues.findIndex((c) => c.id === sourceId);
+        if (fromIdx === -1) return;
+        const [moved] = cues.splice(fromIdx, 1);
+
+        if (!targetId) {
+          cues.push(moved);
+        } else {
+          let toIdx = cues.findIndex((c) => c.id === targetId);
+          if (toIdx === -1) {
+            cues.push(moved);
+          } else {
+            if (after) toIdx += 1;
+            cues.splice(toIdx, 0, moved);
+          }
+        }
+        renderCueList();
+      }
+
       function renderCueList() {
         cueCountLabel.textContent = `${cues.length} cue${cues.length === 1 ? '' : 's'}`;
         cueListEl.innerHTML = '';
@@ -1009,27 +1136,46 @@
           card.draggable = true;
 
           card.addEventListener('dragstart', (e) => {
-            draggedCueIndex = idx;
-            card.classList.add('dragging');
-            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+            draggedCueId = cue.id;
+            dropTargetCueId = null;
+            dropAfterTarget = false;
+            setTimeout(() => card.classList.add('dragging'), 0);
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', cue.id);
+            }
           });
 
           card.addEventListener('dragover', (e) => {
             e.preventDefault();
+            if (!draggedCueId || draggedCueId === cue.id) return;
+            const rect = card.getBoundingClientRect();
+            const after = e.clientY > rect.top + rect.height / 2;
+            dropTargetCueId = cue.id;
+            dropAfterTarget = after;
+
+            clearDropPlaceholders();
+            const ph = createPlaceholderElement();
+            if (after) card.after(ph);
+            else card.before(ph);
           });
 
           card.addEventListener('drop', (e) => {
             e.preventDefault();
-            if (draggedCueIndex === null || draggedCueIndex === idx) return;
-            const moved = cues.splice(draggedCueIndex, 1)[0];
-            cues.splice(idx, 0, moved);
-            draggedCueIndex = null;
-            renderAll();
+            const sourceId = draggedCueId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+            const rect = card.getBoundingClientRect();
+            const after = e.clientY > rect.top + rect.height / 2;
+            clearDropPlaceholders();
+            draggedCueId = null;
+            dropTargetCueId = null;
+            applyReorderById(sourceId, cue.id, after);
           });
 
           card.addEventListener('dragend', () => {
+            clearDropPlaceholders();
             card.classList.remove('dragging');
-            draggedCueIndex = null;
+            draggedCueId = null;
+            dropTargetCueId = null;
           });
 
           const head = document.createElement('div');
@@ -1144,7 +1290,35 @@
           card.appendChild(txtInp);
           cueListEl.appendChild(card);
         });
+
+        updateLiveSubtitle();
       }
+
+      cueListEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (!draggedCueId) return;
+        const lastCard = cueListEl.querySelector('.cue-card:last-of-type');
+        if (!lastCard) return;
+        const lastRect = lastCard.getBoundingClientRect();
+        if (e.clientY > lastRect.bottom) {
+          dropTargetCueId = lastCard.dataset.id;
+          dropAfterTarget = true;
+          clearDropPlaceholders();
+          cueListEl.appendChild(createPlaceholderElement());
+        }
+      });
+
+      cueListEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (!draggedCueId || !dropTargetCueId) return;
+        const src = draggedCueId;
+        const tgt = dropTargetCueId;
+        const after = dropAfterTarget;
+        clearDropPlaceholders();
+        draggedCueId = null;
+        dropTargetCueId = null;
+        applyReorderById(src, tgt, after);
+      });
 
       function renderTimelineRuler() {
         const totalWidth = Math.max(timelineScroll.clientWidth, Math.ceil(duration * pxPerSec) + 120);
@@ -1273,12 +1447,25 @@
         };
       });
 
+      // Drag red playhead line
+      playheadLine.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        isScrubbingPlayhead = true;
+        seekFromClientX(e.clientX);
+      });
+
       window.addEventListener('pointermove', (e) => {
         if (paneResizeState) {
           const deltaY = paneResizeState.startY - e.clientY;
           const maxH = Math.max(120, Math.floor(window.innerHeight * 0.68));
           const nextH = Math.max(92, Math.min(maxH, paneResizeState.startHeight + deltaY));
           timelinePane.style.height = `${nextH}px`;
+          return;
+        }
+
+        if (isScrubbingPlayhead) {
+          seekFromClientX(e.clientX);
           return;
         }
 
@@ -1309,13 +1496,20 @@
           paneResizeState = null;
           timelineResizer.classList.remove('resizing');
         }
+        isScrubbingPlayhead = false;
         timelineDrag = null;
       });
 
-      timelineRuler.addEventListener('click', (e) => {
-        const rect = timelineInner.getBoundingClientRect();
-        const clickX = e.clientX - rect.left;
-        seekTo(clickX / pxPerSec);
+      timelineRuler.addEventListener('pointerdown', (e) => {
+        if (e.target === playheadLine || playheadLine.contains(e.target)) return;
+        isScrubbingPlayhead = true;
+        seekFromClientX(e.clientX);
+      });
+
+      filmStripBand.addEventListener('pointerdown', (e) => {
+        if (e.target === playheadLine || playheadLine.contains(e.target)) return;
+        isScrubbingPlayhead = true;
+        seekFromClientX(e.clientX);
       });
 
       zoomRange.addEventListener('input', () => {
@@ -1485,6 +1679,7 @@
         demoCtx.fillRect(x, demoCanvas.height / 2 - 24, 80, 48);
         demoCtx.fillStyle = '#94a3b8';
         demoCtx.font = '600 20px monospace';
+        demoCtx.textAlign = 'left';
         demoCtx.fillText(`DEMO REEL • ${formatDisplayTime(t)}`, 28, 44);
       }
 
