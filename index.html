@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProSub — SRT Maker</title>
+  <meta name="description" content="Create, time, drag, trim, preview, and export subtitles in SRT, YouTube, and CRT formats." />
+  <meta name="theme-color" content="#0b0d11" />
+  <style>
+    :root {
+      --bg: #0b0d11;
+      --panel: #12151c;
+      --card: #181c26;
+      --card-hover: #1f2431;
+      --border: #262c3a;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      color: var(--text);
+    }
+
+    .btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: var(--card-hover);
+      border-color: #363f52;
+    }
+
+    .btn-primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .btn-danger:hover {
+      background: rgba(248, 113, 113, 0.16);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: var(--red);
+    }
+
+    .select, .input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .select:focus, .input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .inline-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .inline-field input {
+      width: 62px;
+      font-family: var(--mono);
+      padding: 4px 6px;
+    }
+
+    /* Main Split (Left Cues | Right Video) */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) 1fr;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+    }
+
+    /* Left Panel: Cue List & Quick Add */
+    .cues-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      min-height: 0;
+    }
+
+    .quick-add {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quick-add-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .playhead-readout {
+      font-family: var(--mono);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .quick-add-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .quick-add-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .cue-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cue-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .cue-card.active {
+      border-color: var(--accent);
+      background: #17202e;
+    }
+
+    .cue-card.dragging {
+      opacity: 0.45;
+    }
+
+    .cue-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .cue-left-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .drag-grip {
+      cursor: grab;
+      color: var(--muted);
+      font-size: 14px;
+      user-select: none;
+      padding: 0 2px;
+    }
+
+    .drag-grip:active {
+      cursor: grabbing;
+    }
+
+    .cue-idx {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .cue-times {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .cue-times input {
+      width: 96px;
+      padding: 3px 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+
+    .cue-text-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .cue-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      color: var(--text);
+      border-color: #3c465c;
+    }
+
+    .mini-btn.del:hover {
+      color: var(--red);
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+
+    /* Right Panel: Video & Live Subtitle Overlay */
+    .video-pane {
+      display: flex;
+      flex-direction: column;
+      background: #050608;
+      min-height: 0;
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #000000;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video, canvas.demo-video {
+      max-width: 100%;
+      max-height: 100%;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .live-sub-overlay {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: 8%;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .live-sub-box {
+      background: rgba(0, 0, 0, 0.82);
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 16px;
+      line-height: 1.35;
+      text-align: center;
+      white-space: pre-line;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+      max-width: 90%;
+    }
+
+    .transport {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .transport-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .timecode {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+      tabular-nums: true;
+    }
+
+    /* Bottom Final Cut Pro-Style Timeline */
+    .timeline-pane {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 8px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      user-select: none;
+    }
+
+    .timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .timeline-scroll {
+      position: relative;
+      height: 86px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .timeline-canvas-inner {
+      position: relative;
+      height: 100%;
+      min-width: 100%;
+    }
+
+    .ruler {
+      height: 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      position: relative;
+      cursor: pointer;
+    }
+
+    .ruler-tick {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-left: 1px solid #2e3546;
+      padding-left: 4px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 22px;
+      pointer-events: none;
+    }
+
+    .track-lane {
+      position: relative;
+      height: 62px;
+      width: 100%;
+    }
+
+    .clip-block {
+      position: absolute;
+      top: 8px;
+      height: 44px;
+      min-width: 28px;
+      background: rgba(56, 189, 248, 0.22);
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: grab;
+      overflow: hidden;
+    }
+
+    .clip-block.active {
+      background: rgba(52, 211, 153, 0.26);
+      border-color: var(--green);
+      z-index: 3;
+    }
+
+    .clip-block:active {
+      cursor: grabbing;
+    }
+
+    .clip-label {
+      flex: 1;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .trim-handle {
+      width: 8px;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.22);
+      cursor: ew-resize;
+      flex-shrink: 0;
+    }
+
+    .trim-handle:hover {
+      background: rgba(255, 255, 255, 0.55);
+    }
+
+    .playhead-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #f43f5e;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .playhead-head {
+      position: absolute;
+      top: 0;
+      left: -5px;
+      width: 12px;
+      height: 10px;
+      background: #f43f5e;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+
+    /* Export Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 640px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .modal textarea {
+      width: 100%;
+      height: 260px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      resize: vertical;
+    }
+
+    .modal-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span>ProSub</span>
+        <span class="brand-badge">SRT MAKER</span>
+      </div>
+
+      <div class="toolbar">
+        <button type="button" class="btn" id="btnOpenVideo">Load Video</button>
+        <input type="file" id="videoFileInput" accept="video/*" style="display:none;" />
+
+        <button type="button" class="btn" id="btnImportSrt">Import .SRT</button>
+        <input type="file" id="srtFileInput" accept=".srt,.txt" style="display:none;" />
+
+        <label class="inline-field">
+          <span>Default len (s)</span>
+          <input type="number" id="defaultDurInput" class="input" value="2.5" min="0.5" max="30" step="0.5" />
+        </label>
+
+        <label class="inline-field">
+          <span>Format</span>
+          <select id="exportFormatSelect" class="select">
+            <option value="srt">SRT (.srt)</option>
+            <option value="youtube">YouTube (.txt)</option>
+            <option value="crt">CRT (.crt)</option>
+            <option value="crt-term">CRT Terminal (.crt)</option>
+          </select>
+        </label>
+
+        <button type="button" class="btn btn-primary" id="btnExportModal">Save / Export</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Side: Cue List & Playhead-Aware Creator -->
+      <aside class="cues-pane">
+        <div class="quick-add">
+          <div class="quick-add-top">
+            <span>Movie position: <strong class="playhead-readout" id="playheadCueReadout">00:00:00,000</strong></span>
+            <span>Enter = add at playhead</span>
+          </div>
+          <div class="quick-add-row">
+            <input type="text" id="newCueText" class="input" placeholder="Type subtitle at current movie time..." autocomplete="off" />
+            <button type="button" class="btn btn-primary" id="btnAddAtPlayhead">+ Add</button>
+          </div>
+        </div>
+
+        <div class="cue-list" id="cueList"></div>
+      </aside>
+
+      <!-- Right Side: Video Player & Live Overlay -->
+      <section class="video-pane">
+        <div class="stage" id="videoStage">
+          <video id="videoEl" playsinline preload="auto"></video>
+          <canvas id="demoCanvas" class="demo-video" width="1280" height="720"></canvas>
+
+          <div class="live-sub-overlay" id="liveSubOverlay">
+            <div class="live-sub-box" id="liveSubBox" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="transport">
+          <div class="transport-group">
+            <button type="button" class="btn btn-primary" id="btnPlayToggle">Play</button>
+            <button type="button" class="btn" id="btnStepBack">-1s</button>
+            <button type="button" class="btn" id="btnStepFwd">+1s</button>
+          </div>
+
+          <div class="timecode">
+            <span id="tcCurrent">00:00:00.000</span> / <span id="tcDuration">00:01:00.000</span>
+          </div>
+
+          <div class="transport-group">
+            <label class="inline-field">
+              <span>Zoom</span>
+              <input type="range" id="zoomRange" min="40" max="220" value="90" />
+            </label>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Final Cut Pro-Style Timeline -->
+    <section class="timeline-pane">
+      <div class="timeline-header">
+        <span>TIMELINE TRACK — Drag blocks to move, drag left/right edges to shrink or expand</span>
+        <span id="cueCountLabel">0 cues</span>
+      </div>
+      <div class="timeline-scroll" id="timelineScroll">
+        <div class="timeline-canvas-inner" id="timelineInner">
+          <div class="ruler" id="timelineRuler"></div>
+          <div class="track-lane" id="trackLane"></div>
+          <div class="playhead-line" id="playheadLine">
+            <div class="playhead-head"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Export Modal -->
+  <div class="modal-backdrop" id="exportModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="exportModalTitle">Export Subtitles</h3>
+        <button type="button" class="btn" id="btnCloseModal">Close</button>
+      </div>
+      <textarea id="exportTextarea" spellcheck="false"></textarea>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btnCopyExport">Copy Text</button>
+        <button type="button" class="btn btn-primary" id="btnDownloadExport">Download File</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const videoEl = document.getElementById('videoEl');
+      const demoCanvas = document.getElementById('demoCanvas');
+      const demoCtx = demoCanvas.getContext('2d');
+      const videoFileInput = document.getElementById('videoFileInput');
+      const srtFileInput = document.getElementById('srtFileInput');
+      const btnOpenVideo = document.getElementById('btnOpenVideo');
+      const btnImportSrt = document.getElementById('btnImportSrt');
+      const defaultDurInput = document.getElementById('defaultDurInput');
+      const exportFormatSelect = document.getElementById('exportFormatSelect');
+      const btnExportModal = document.getElementById('btnExportModal');
+      const newCueText = document.getElementById('newCueText');
+      const btnAddAtPlayhead = document.getElementById('btnAddAtPlayhead');
+      const playheadCueReadout = document.getElementById('playheadCueReadout');
+      const cueListEl = document.getElementById('cueList');
+      const cueCountLabel = document.getElementById('cueCountLabel');
+      const liveSubBox = document.getElementById('liveSubBox');
+      const btnPlayToggle = document.getElementById('btnPlayToggle');
+      const btnStepBack = document.getElementById('btnStepBack');
+      const btnStepFwd = document.getElementById('btnStepFwd');
+      const tcCurrent = document.getElementById('tcCurrent');
+      const tcDuration = document.getElementById('tcDuration');
+      const zoomRange = document.getElementById('zoomRange');
+      const timelineScroll = document.getElementById('timelineScroll');
+      const timelineInner = document.getElementById('timelineInner');
+      const timelineRuler = document.getElementById('timelineRuler');
+      const trackLane = document.getElementById('trackLane');
+      const playheadLine = document.getElementById('playheadLine');
+      const exportModal = document.getElementById('exportModal');
+      const exportModalTitle = document.getElementById('exportModalTitle');
+      const exportTextarea = document.getElementById('exportTextarea');
+      const btnCloseModal = document.getElementById('btnCloseModal');
+      const btnCopyExport = document.getElementById('btnCopyExport');
+      const btnDownloadExport = document.getElementById('btnDownloadExport');
+
+      let hasCustomVideo = false;
+      let isPlaying = false;
+      let currentTime = 0;
+      let duration = 60;
+      let pxPerSec = 90;
+      let lastTs = performance.now();
+      let draggedCueIndex = null;
+      let timelineDrag = null;
+
+      let cues = [
+        { id: 'c1', start: 1.0, end: 4.2, text: 'Welcome to ProSub SRT Maker.' },
+        { id: 'c2', start: 5.0, end: 9.0, text: 'New cues automatically lock to the current movie timestamp.' }
+      ];
+
+      function formatSrtTime(sec) {
+        const clamped = Math.max(0, Number(sec) || 0);
+        const h = Math.floor(clamped / 3600);
+        const m = Math.floor((clamped % 3600) / 60);
+        const s = Math.floor(clamped % 60);
+        const ms = Math.round((clamped % 1) * 1000);
+        return (
+          String(h).padStart(2, '0') + ':' +
+          String(m).padStart(2, '0') + ':' +
+          String(s).padStart(2, '0') + ',' +
+          String(ms).padStart(3, '0')
+        );
+      }
+
+      function formatDisplayTime(sec) {
+        const clamped = Math.max(0, Number(sec) || 0);
+        const h = Math.floor(clamped / 3600);
+        const m = Math.floor((clamped % 3600) / 60);
+        const s = Math.floor(clamped % 60);
+        const ms = Math.floor((clamped % 1) * 1000);
+        return (
+          String(h).padStart(2, '0') + ':' +
+          String(m).padStart(2, '0') + ':' +
+          String(s).padStart(2, '0') + '.' +
+          String(ms).padStart(3, '0')
+        );
+      }
+
+      function formatYtTime(sec) {
+        const clamped = Math.max(0, Math.floor(Number(sec) || 0));
+        const h = Math.floor(clamped / 3600);
+        const m = Math.floor((clamped % 3600) / 60);
+        const s = clamped % 60;
+        if (h > 0) {
+          return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      function parseTimeInput(str) {
+        if (typeof str === 'number') return Number.isFinite(str) ? str : null;
+        const clean = String(str || '').trim().replace(',', '.');
+        if (!clean) return null;
+        if (/^\d+(\.\d+)?$/.test(clean)) return parseFloat(clean);
+        const parts = clean.split(':').map(Number);
+        if (parts.some((n) => !Number.isFinite(n))) return null;
+        if (parts.length === 2) return parts[0] * 60 + parts[1];
+        if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        return null;
+      }
+
+      function getLiveMovieTime() {
+        if (hasCustomVideo && Number.isFinite(videoEl.currentTime)) {
+          return videoEl.currentTime;
+        }
+        return currentTime;
+      }
+
+      function seekTo(sec) {
+        const next = Math.max(0, Math.min(duration, Number(sec) || 0));
+        currentTime = next;
+        if (hasCustomVideo && Number.isFinite(videoEl.duration)) {
+          videoEl.currentTime = Math.min(next, videoEl.duration);
+        }
+        updateTimeReadouts();
+        renderTimelinePlayhead();
+        updateLiveSubtitle();
+      }
+
+      function setPlaying(play) {
+        isPlaying = Boolean(play);
+        btnPlayToggle.textContent = isPlaying ? 'Pause' : 'Play';
+        if (hasCustomVideo) {
+          if (isPlaying) videoEl.play().catch(() => {});
+          else videoEl.pause();
+        }
+      }
+
+      function addCueAtCurrentMovieTime(textOverride) {
+        const rawText = typeof textOverride === 'string' ? textOverride : newCueText.value;
+        const text = rawText.trim() || 'New subtitle';
+        const dur = Math.max(0.2, parseFloat(defaultDurInput.value) || 2.5);
+        const movieNow = getLiveMovieTime();
+        const start = Number(movieNow.toFixed(3));
+        const end = Number(Math.min(duration, start + dur).toFixed(3));
+
+        const cue = {
+          id: 'cue-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          start,
+          end: Math.max(start + 0.2, end),
+          text
+        };
+
+        cues.push(cue);
+        if (typeof textOverride !== 'string') {
+          newCueText.value = '';
+        }
+        renderAll();
+      }
+
+      function updateTimeReadouts() {
+        const t = getLiveMovieTime();
+        currentTime = t;
+        playheadCueReadout.textContent = formatSrtTime(t);
+        tcCurrent.textContent = formatDisplayTime(t);
+        tcDuration.textContent = formatDisplayTime(duration);
+      }
+
+      function updateLiveSubtitle() {
+        const t = getLiveMovieTime();
+        const active = cues.find((c) => t >= c.start && t <= c.end);
+        if (active && active.text.trim()) {
+          liveSubBox.style.display = 'block';
+          liveSubBox.textContent = active.text;
+        } else {
+          liveSubBox.style.display = 'none';
+          liveSubBox.textContent = '';
+        }
+
+        document.querySelectorAll('.cue-card').forEach((card) => {
+          card.classList.toggle('active', Boolean(active && card.dataset.id === active.id));
+        });
+        document.querySelectorAll('.clip-block').forEach((clip) => {
+          clip.classList.toggle('active', Boolean(active && clip.dataset.id === active.id));
+        });
+      }
+
+      function renderCueList() {
+        cueCountLabel.textContent = `${cues.length} cue${cues.length === 1 ? '' : 's'}`;
+        cueListEl.innerHTML = '';
+
+        cues.forEach((cue, idx) => {
+          const card = document.createElement('div');
+          card.className = 'cue-card';
+          card.dataset.id = cue.id;
+          card.draggable = true;
+
+          card.addEventListener('dragstart', (e) => {
+            draggedCueIndex = idx;
+            card.classList.add('dragging');
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+          });
+
+          card.addEventListener('dragover', (e) => {
+            e.preventDefault();
+          });
+
+          card.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (draggedCueIndex === null || draggedCueIndex === idx) return;
+            const moved = cues.splice(draggedCueIndex, 1)[0];
+            cues.splice(idx, 0, moved);
+            draggedCueIndex = null;
+            renderAll();
+          });
+
+          card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            draggedCueIndex = null;
+          });
+
+          const head = document.createElement('div');
+          head.className = 'cue-card-head';
+
+          const leftMeta = document.createElement('div');
+          leftMeta.className = 'cue-left-meta';
+
+          const grip = document.createElement('span');
+          grip.className = 'drag-grip';
+          grip.title = 'Drag to reorder';
+          grip.textContent = '⋮⋮';
+
+          const num = document.createElement('span');
+          num.className = 'cue-idx';
+          num.textContent = `#${idx + 1}`;
+
+          const times = document.createElement('div');
+          times.className = 'cue-times';
+
+          const startInp = document.createElement('input');
+          startInp.type = 'text';
+          startInp.value = formatSrtTime(cue.start);
+          startInp.title = 'Start time';
+          startInp.addEventListener('change', () => {
+            const parsed = parseTimeInput(startInp.value);
+            if (parsed !== null) {
+              cue.start = Math.max(0, parsed);
+              if (cue.end < cue.start + 0.1) cue.end = cue.start + 0.5;
+              renderTimelineClips();
+              updateLiveSubtitle();
+            }
+            startInp.value = formatSrtTime(cue.start);
+          });
+
+          const arrow = document.createElement('span');
+          arrow.textContent = '→';
+
+          const endInp = document.createElement('input');
+          endInp.type = 'text';
+          endInp.value = formatSrtTime(cue.end);
+          endInp.title = 'End time';
+          endInp.addEventListener('change', () => {
+            const parsed = parseTimeInput(endInp.value);
+            if (parsed !== null) {
+              cue.end = Math.max(cue.start + 0.1, parsed);
+              renderTimelineClips();
+              updateLiveSubtitle();
+            }
+            endInp.value = formatSrtTime(cue.end);
+          });
+
+          times.appendChild(startInp);
+          times.appendChild(arrow);
+          times.appendChild(endInp);
+
+          leftMeta.appendChild(grip);
+          leftMeta.appendChild(num);
+          leftMeta.appendChild(times);
+
+          const actions = document.createElement('div');
+          actions.className = 'cue-actions';
+
+          const snapNowBtn = document.createElement('button');
+          snapNowBtn.type = 'button';
+          snapNowBtn.className = 'mini-btn';
+          snapNowBtn.title = 'Set start to current movie time';
+          snapNowBtn.textContent = 'From Now';
+          snapNowBtn.addEventListener('click', () => {
+            const now = getLiveMovieTime();
+            const span = Math.max(0.5, cue.end - cue.start);
+            cue.start = Number(now.toFixed(3));
+            cue.end = Number((cue.start + span).toFixed(3));
+            renderAll();
+          });
+
+          const jumpBtn = document.createElement('button');
+          jumpBtn.type = 'button';
+          jumpBtn.className = 'mini-btn';
+          jumpBtn.title = 'Jump movie to cue start';
+          jumpBtn.textContent = 'Go';
+          jumpBtn.addEventListener('click', () => seekTo(cue.start));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'mini-btn del';
+          delBtn.title = 'Delete cue';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', () => {
+            cues.splice(idx, 1);
+            renderAll();
+          });
+
+          actions.appendChild(snapNowBtn);
+          actions.appendChild(jumpBtn);
+          actions.appendChild(delBtn);
+
+          head.appendChild(leftMeta);
+          head.appendChild(actions);
+
+          const txtInp = document.createElement('input');
+          txtInp.type = 'text';
+          txtInp.className = 'cue-text-input';
+          txtInp.value = cue.text;
+          txtInp.addEventListener('input', () => {
+            cue.text = txtInp.value;
+            renderTimelineClips();
+            updateLiveSubtitle();
+          });
+
+          card.appendChild(head);
+          card.appendChild(txtInp);
+          cueListEl.appendChild(card);
+        });
+      }
+
+      function renderTimelineRuler() {
+        const totalWidth = Math.max(timelineScroll.clientWidth, Math.ceil(duration * pxPerSec) + 80);
+        timelineInner.style.width = `${totalWidth}px`;
+        timelineRuler.innerHTML = '';
+
+        const stepSec = pxPerSec >= 120 ? 1 : pxPerSec >= 65 ? 2 : 5;
+        for (let s = 0; s <= Math.ceil(duration); s += stepSec) {
+          const tick = document.createElement('div');
+          tick.className = 'ruler-tick';
+          tick.style.left = `${s * pxPerSec}px`;
+          tick.textContent = formatYtTime(s);
+          timelineRuler.appendChild(tick);
+        }
+      }
+
+      function renderTimelineClips() {
+        trackLane.innerHTML = '';
+
+        cues.forEach((cue) => {
+          const leftPx = cue.start * pxPerSec;
+          const widthPx = Math.max(28, (cue.end - cue.start) * pxPerSec);
+
+          const block = document.createElement('div');
+          block.className = 'clip-block';
+          block.dataset.id = cue.id;
+          block.style.left = `${leftPx}px`;
+          block.style.width = `${widthPx}px`;
+          block.title = `${formatSrtTime(cue.start)} → ${formatSrtTime(cue.end)} : ${cue.text}`;
+
+          const leftTrim = document.createElement('div');
+          leftTrim.className = 'trim-handle';
+          leftTrim.title = 'Trim start';
+          leftTrim.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            timelineDrag = {
+              mode: 'trim-start',
+              cue,
+              startX: e.clientX,
+              origStart: cue.start,
+              origEnd: cue.end
+            };
+          });
+
+          const label = document.createElement('div');
+          label.className = 'clip-label';
+          label.textContent = cue.text;
+
+          const rightTrim = document.createElement('div');
+          rightTrim.className = 'trim-handle';
+          rightTrim.title = 'Trim end';
+          rightTrim.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            timelineDrag = {
+              mode: 'trim-end',
+              cue,
+              startX: e.clientX,
+              origStart: cue.start,
+              origEnd: cue.end
+            };
+          });
+
+          block.addEventListener('pointerdown', (e) => {
+            if (e.target === leftTrim || e.target === rightTrim) return;
+            e.stopPropagation();
+            timelineDrag = {
+              mode: 'move',
+              cue,
+              startX: e.clientX,
+              origStart: cue.start,
+              origEnd: cue.end
+            };
+          });
+
+          block.appendChild(leftTrim);
+          block.appendChild(label);
+          block.appendChild(rightTrim);
+          trackLane.appendChild(block);
+        });
+
+        renderTimelinePlayhead();
+      }
+
+      function renderTimelinePlayhead() {
+        const t = getLiveMovieTime();
+        playheadLine.style.left = `${t * pxPerSec}px`;
+      }
+
+      function renderAll() {
+        renderCueList();
+        renderTimelineRuler();
+        renderTimelineClips();
+        updateTimeReadouts();
+        updateLiveSubtitle();
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        if (!timelineDrag) return;
+        const deltaSec = (e.clientX - timelineDrag.startX) / pxPerSec;
+        const { mode, cue, origStart, origEnd } = timelineDrag;
+
+        if (mode === 'move') {
+          const span = Math.max(0.2, origEnd - origStart);
+          const nextStart = Math.max(0, Math.min(duration - span, origStart + deltaSec));
+          cue.start = Number(nextStart.toFixed(3));
+          cue.end = Number((cue.start + span).toFixed(3));
+        } else if (mode === 'trim-start') {
+          const nextStart = Math.max(0, Math.min(origEnd - 0.2, origStart + deltaSec));
+          cue.start = Number(nextStart.toFixed(3));
+        } else if (mode === 'trim-end') {
+          const nextEnd = Math.max(origStart + 0.2, Math.min(duration, origEnd + deltaSec));
+          cue.end = Number(nextEnd.toFixed(3));
+        }
+
+        renderTimelineClips();
+        renderCueList();
+        updateLiveSubtitle();
+      });
+
+      window.addEventListener('pointerup', () => {
+        timelineDrag = null;
+      });
+
+      timelineRuler.addEventListener('click', (e) => {
+        const rect = timelineInner.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        seekTo(clickX / pxPerSec);
+      });
+
+      zoomRange.addEventListener('input', () => {
+        pxPerSec = Number(zoomRange.value) || 90;
+        renderTimelineRuler();
+        renderTimelineClips();
+      });
+
+      function buildExportOutput(format) {
+        const sorted = [...cues].sort((a, b) => a.start - b.start);
+
+        if (format === 'youtube') {
+          return sorted
+            .map((c) => `${formatYtTime(c.start)} ${c.text.replace(/\r?\n/g, ' ')}`)
+            .join('\n');
+        }
+
+        if (format === 'crt') {
+          // Caption/Cue Record Text (.crt)
+          return sorted
+            .map((c, i) => `CUE ${i + 1} [${formatSrtTime(c.start)} --> ${formatSrtTime(c.end)}]\n${c.text}`)
+            .join('\n\n');
+        }
+
+        if (format === 'crt-term') {
+          // CRT Terminal / phosphor scanline subtitle stream (.crt)
+          return sorted
+            .map((c, i) => `>>> [${formatDisplayTime(c.start)} .. ${formatDisplayTime(c.end)}] #${i + 1}\n$ echo "${c.text.replace(/"/g, '\\"')}"`)
+            .join('\n\n');
+        }
+
+        // Standard SubRip (.srt)
+        return sorted
+          .map((c, i) => `${i + 1}\n${formatSrtTime(c.start)} --> ${formatSrtTime(c.end)}\n${c.text}`)
+          .join('\n\n') + (sorted.length ? '\n' : '');
+      }
+
+      function openExportModal() {
+        const fmt = exportFormatSelect.value;
+        const labels = {
+          srt: 'Export SubRip (.srt)',
+          youtube: 'Export YouTube Captions (.txt)',
+          crt: 'Export CRT Format (.crt)',
+          'crt-term': 'Export CRT Terminal (.crt)'
+        };
+        exportModalTitle.textContent = labels[fmt] || 'Export Subtitles';
+        exportTextarea.value = buildExportOutput(fmt);
+        exportModal.classList.add('open');
+      }
+
+      btnExportModal.addEventListener('click', openExportModal);
+      exportFormatSelect.addEventListener('change', () => {
+        if (exportModal.classList.contains('open')) openExportModal();
+      });
+      btnCloseModal.addEventListener('click', () => exportModal.classList.remove('open'));
+      exportModal.addEventListener('click', (e) => {
+        if (e.target === exportModal) exportModal.classList.remove('open');
+      });
+
+      btnCopyExport.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(exportTextarea.value);
+        } catch (_) {
+          exportTextarea.select();
+          document.execCommand('copy');
+        }
+      });
+
+      btnDownloadExport.addEventListener('click', () => {
+        const fmt = exportFormatSelect.value;
+        const filename = fmt === 'youtube' ? 'subtitles-youtube.txt' : fmt.startsWith('crt') ? 'subtitles.crt' : 'subtitles.srt';
+        const blob = new Blob([exportTextarea.value], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      function parseSrtText(text) {
+        const blocks = String(text || '').replace(/\r\n/g, '\n').trim().split(/\n\s*\n/);
+        const parsed = [];
+        blocks.forEach((blk, idx) => {
+          const lines = blk.split('\n').map((l) => l.trimEnd());
+          const timeLineIdx = lines.findIndex((l) => l.includes('-->'));
+          if (timeLineIdx === -1) return;
+          const [rawStart, rawEnd] = lines[timeLineIdx].split('-->');
+          const s = parseTimeInput(rawStart);
+          const e = parseTimeInput(rawEnd);
+          if (s === null || e === null) return;
+          const subText = lines.slice(timeLineIdx + 1).join('\n').trim();
+          parsed.push({
+            id: 'imp-' + idx + '-' + Math.random().toString(36).slice(2, 6),
+            start: s,
+            end: Math.max(s + 0.2, e),
+            text: subText
+          });
+        });
+        return parsed;
+      }
+
+      btnImportSrt.addEventListener('click', () => srtFileInput.click());
+      srtFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const imported = parseSrtText(String(reader.result));
+          if (imported.length) {
+            cues = imported;
+            const maxEnd = Math.max(...cues.map((c) => c.end), duration);
+            duration = Math.ceil(maxEnd + 5);
+            renderAll();
+          }
+        };
+        reader.readAsText(file);
+        srtFileInput.value = '';
+      });
+
+      btnOpenVideo.addEventListener('click', () => videoFileInput.click());
+      videoFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        hasCustomVideo = true;
+        demoCanvas.style.display = 'none';
+        videoEl.style.display = 'block';
+        videoEl.src = url;
+        videoEl.onloadedmetadata = () => {
+          if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+            duration = videoEl.duration;
+          }
+          seekTo(0);
+          renderTimelineRuler();
+          renderTimelineClips();
+        };
+      });
+
+      btnAddAtPlayhead.addEventListener('click', () => addCueAtCurrentMovieTime());
+      newCueText.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addCueAtCurrentMovieTime();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          addCueAtCurrentMovieTime();
+        }
+      });
+
+      btnPlayToggle.addEventListener('click', () => setPlaying(!isPlaying));
+      btnStepBack.addEventListener('click', () => seekTo(getLiveMovieTime() - 1));
+      btnStepFwd.addEventListener('click', () => seekTo(getLiveMovieTime() + 1));
+
+      function drawDemoFrame(t) {
+        demoCtx.fillStyle = '#090c12';
+        demoCtx.fillRect(0, 0, demoCanvas.width, demoCanvas.height);
+        const x = ((t * 140) % (demoCanvas.width + 160)) - 80;
+        demoCtx.fillStyle = '#38bdf8';
+        demoCtx.fillRect(x, demoCanvas.height / 2 - 24, 80, 48);
+        demoCtx.fillStyle = '#94a3b8';
+        demoCtx.font = '600 20px monospace';
+        demoCtx.fillText(`DEMO REEL • ${formatDisplayTime(t)}`, 28, 44);
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.1, (now - lastTs) / 1000);
+        lastTs = now;
+
+        if (isPlaying) {
+          if (hasCustomVideo) {
+            currentTime = videoEl.currentTime;
+          } else {
+            currentTime += dt;
+            if (currentTime >= duration) currentTime = 0;
+          }
+        }
+
+        if (!hasCustomVideo) {
+          drawDemoFrame(currentTime);
+        }
+
+        updateTimeReadouts();
+        renderTimelinePlayhead();
+        updateLiveSubtitle();
+        requestAnimationFrame(loop);
+      }
+
+      renderAll();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
