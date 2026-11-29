@@ -6,6 +6,21 @@
   <title>ProSub — SRT Maker</title>
   <meta name="description" content="Create, time, drag, trim, preview, and export subtitles in SRT, YouTube, and CRT formats." />
   <meta name="theme-color" content="#0b0d11" />
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/prosub/refs/heads/main/prosub.png" />
+  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/prosub/refs/heads/main/prosub.png" />
+  <meta itemprop="name" content="ProSub — SRT Maker" />
+  <meta itemprop="description" content="Create, time, drag, trim, preview, and export subtitles in SRT, YouTube, and CRT formats." />
+  <meta itemprop="image" content="https://raw.githubusercontent.com/igiteam/prosub/refs/heads/main/prosub.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ProSub — SRT Maker" />
+  <meta property="og:description" content="Create, time, drag, trim, preview, and export subtitles in SRT, YouTube, and CRT formats." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/igiteam/prosub/refs/heads/main/prosub.png" />
+  <meta property="og:image:alt" content="ProSub icon" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="ProSub — SRT Maker" />
+  <meta name="twitter:description" content="Create, time, drag, trim, preview, and export subtitles in SRT, YouTube, and CRT formats." />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/igiteam/prosub/refs/heads/main/prosub.png" />
+  <meta name="twitter:image:alt" content="ProSub icon" />
   <style>
     :root {
       --bg: #0b0d11;
@@ -18,7 +33,6 @@
       --accent: #38bdf8;
       --accent-soft: rgba(56, 189, 248, 0.14);
       --green: #34d399;
-      --amber: #fbbf24;
       --red: #f87171;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -41,7 +55,7 @@
 
     .app {
       display: grid;
-      grid-template-rows: auto 1fr auto;
+      grid-template-rows: auto 1fr;
       height: 100vh;
       width: 100vw;
     }
@@ -119,12 +133,6 @@
       background: #0369a1;
     }
 
-    .btn-danger:hover {
-      background: rgba(248, 113, 113, 0.16);
-      border-color: rgba(248, 113, 113, 0.45);
-      color: var(--red);
-    }
-
     .select, .input {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -146,33 +154,41 @@
       color: var(--muted);
     }
 
-    .inline-field input {
+    .inline-field input[type="number"] {
       width: 62px;
       font-family: var(--mono);
       padding: 4px 6px;
     }
 
-    /* Main Split (Left Cues | Right Video) */
+    .inline-field input[type="range"] {
+      width: 96px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Main Split: Left full-height cues | Right stacked Video + Timeline */
     .workspace {
       display: grid;
-      grid-template-columns: minmax(320px, 420px) 1fr;
+      grid-template-columns: minmax(320px, 410px) 1fr;
       min-height: 0;
+      height: 100%;
       overflow: hidden;
     }
 
     @media (max-width: 860px) {
       .workspace {
         grid-template-columns: 1fr;
-        grid-template-rows: 1fr 1fr;
+        grid-template-rows: 42% 58%;
       }
     }
 
-    /* Left Panel: Cue List & Quick Add */
+    /* Left Panel: Full height down to bottom */
     .cues-pane {
       display: flex;
       flex-direction: column;
       background: var(--panel);
       border-right: 1px solid var(--border);
+      height: 100%;
       min-height: 0;
     }
 
@@ -183,6 +199,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      flex-shrink: 0;
     }
 
     .quick-add-top {
@@ -325,14 +342,24 @@
       border-color: rgba(248, 113, 113, 0.45);
     }
 
-    /* Right Panel: Video & Live Subtitle Overlay */
-    .video-pane {
+    /* Right Column: Video Top + Resizable Timeline Bottom */
+    .right-column {
       display: flex;
       flex-direction: column;
-      background: #050608;
+      height: 100%;
       min-height: 0;
-      padding: 12px;
-      gap: 10px;
+      overflow: hidden;
+      background: #050608;
+    }
+
+    .video-pane {
+      flex: 1;
+      min-height: 130px;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 12px 6px;
+      gap: 8px;
+      overflow: hidden;
     }
 
     .stage {
@@ -369,7 +396,7 @@
     }
 
     .live-sub-box {
-      background: rgba(0, 0, 0, 0.82);
+      background: rgba(0, 0, 0, 0.84);
       color: #ffffff;
       padding: 7px 14px;
       border-radius: 6px;
@@ -388,14 +415,16 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 8px 12px;
+      padding: 7px 12px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
+      flex-shrink: 0;
     }
 
     .transport-group {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
@@ -404,50 +433,90 @@
       font-family: var(--mono);
       font-size: 12px;
       color: var(--accent);
-      tabular-nums: true;
     }
 
-    /* Bottom Final Cut Pro-Style Timeline */
-    .timeline-pane {
+    /* Resizable Splitter Bar */
+    .timeline-resizer {
+      height: 7px;
       background: var(--panel);
       border-top: 1px solid var(--border);
-      padding: 8px 14px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .timeline-resizer:hover,
+    .timeline-resizer.resizing {
+      background: #1b2230;
+    }
+
+    .timeline-resizer-grip {
+      width: 38px;
+      height: 2px;
+      border-radius: 2px;
+      background: #3d4659;
+    }
+
+    /* Bottom Timeline Pane (Resizable + Scrollable + Zoomable) */
+    .timeline-pane {
+      height: 190px;
+      min-height: 92px;
+      max-height: 68vh;
+      background: var(--panel);
+      padding: 8px 12px 10px;
       display: flex;
       flex-direction: column;
       gap: 6px;
       user-select: none;
+      flex-shrink: 0;
+      overflow: hidden;
     }
 
     .timeline-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       font-size: 11px;
       color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .timeline-controls-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .timeline-scroll {
       position: relative;
-      height: 86px;
+      flex: 1;
+      min-height: 0;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 8px;
-      overflow-x: auto;
-      overflow-y: hidden;
+      overflow: auto;
     }
 
     .timeline-canvas-inner {
       position: relative;
-      height: 100%;
+      min-height: 100%;
       min-width: 100%;
     }
 
     .ruler {
-      height: 22px;
+      height: 24px;
       border-bottom: 1px solid var(--border);
       background: var(--card);
-      position: relative;
+      position: sticky;
+      top: 0;
+      z-index: 6;
       cursor: pointer;
     }
 
@@ -460,13 +529,34 @@
       font-family: var(--mono);
       font-size: 10px;
       color: var(--muted);
-      line-height: 22px;
+      line-height: 24px;
       pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .film-strip-band {
+      height: 28px;
+      border-bottom: 1px solid var(--border);
+      background: repeating-linear-gradient(
+        90deg,
+        #11151e 0px,
+        #11151e 44px,
+        #0b0e14 44px,
+        #0b0e14 48px
+      );
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #64748b;
     }
 
     .track-lane {
       position: relative;
-      height: 62px;
+      min-height: 64px;
+      height: calc(100% - 52px);
       width: 100%;
     }
 
@@ -474,7 +564,7 @@
       position: absolute;
       top: 8px;
       height: 44px;
-      min-width: 28px;
+      min-width: 24px;
       background: rgba(56, 189, 248, 0.22);
       border: 1px solid #38bdf8;
       border-radius: 6px;
@@ -486,7 +576,7 @@
     }
 
     .clip-block.active {
-      background: rgba(52, 211, 153, 0.26);
+      background: rgba(52, 211, 153, 0.28);
       border-color: var(--green);
       z-index: 3;
     }
@@ -508,7 +598,7 @@
     }
 
     .trim-handle {
-      width: 8px;
+      width: 9px;
       height: 100%;
       background: rgba(255, 255, 255, 0.22);
       cursor: ew-resize;
@@ -637,7 +727,7 @@
 
     <!-- Main Workspace -->
     <div class="workspace">
-      <!-- Left Side: Cue List & Playhead-Aware Creator -->
+      <!-- Left Side: Full-Height Cue List -->
       <aside class="cues-pane">
         <div class="quick-add">
           <div class="quick-add-top">
@@ -653,54 +743,63 @@
         <div class="cue-list" id="cueList"></div>
       </aside>
 
-      <!-- Right Side: Video Player & Live Overlay -->
-      <section class="video-pane">
-        <div class="stage" id="videoStage">
-          <video id="videoEl" playsinline preload="auto"></video>
-          <canvas id="demoCanvas" class="demo-video" width="1280" height="720"></canvas>
+      <!-- Right Side: Video Top + Resizable Timeline Under Video -->
+      <div class="right-column">
+        <section class="video-pane">
+          <div class="stage" id="videoStage">
+            <video id="videoEl" playsinline preload="auto"></video>
+            <canvas id="demoCanvas" class="demo-video" width="1280" height="720"></canvas>
 
-          <div class="live-sub-overlay" id="liveSubOverlay">
-            <div class="live-sub-box" id="liveSubBox" style="display:none;"></div>
+            <div class="live-sub-overlay" id="liveSubOverlay">
+              <div class="live-sub-box" id="liveSubBox" style="display:none;"></div>
+            </div>
           </div>
+
+          <div class="transport">
+            <div class="transport-group">
+              <button type="button" class="btn btn-primary" id="btnPlayToggle">Play</button>
+              <button type="button" class="btn" id="btnStepBack">-1s</button>
+              <button type="button" class="btn" id="btnStepFwd">+1s</button>
+            </div>
+
+            <div class="timecode">
+              <span id="tcCurrent">00:00:00.000</span> / <span id="tcDuration">00:01:00.000</span>
+            </div>
+
+            <div class="transport-group">
+              <span style="font-size:11px;color:var(--muted);">Drag divider below to resize track</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="timeline-resizer" id="timelineResizer" title="Drag up/down to expand or shrink timeline">
+          <div class="timeline-resizer-grip"></div>
         </div>
 
-        <div class="transport">
-          <div class="transport-group">
-            <button type="button" class="btn btn-primary" id="btnPlayToggle">Play</button>
-            <button type="button" class="btn" id="btnStepBack">-1s</button>
-            <button type="button" class="btn" id="btnStepFwd">+1s</button>
+        <section class="timeline-pane" id="timelinePane">
+          <div class="timeline-header">
+            <span>TIMELINE — Drag clips to move, drag edges to trim, scroll or zoom (Ctrl/Cmd + Wheel)</span>
+            <div class="timeline-controls-right">
+              <label class="inline-field">
+                <span>Zoom</span>
+                <input type="range" id="zoomRange" min="25" max="260" value="90" />
+              </label>
+              <span id="cueCountLabel">0 cues</span>
+            </div>
           </div>
-
-          <div class="timecode">
-            <span id="tcCurrent">00:00:00.000</span> / <span id="tcDuration">00:01:00.000</span>
+          <div class="timeline-scroll" id="timelineScroll">
+            <div class="timeline-canvas-inner" id="timelineInner">
+              <div class="ruler" id="timelineRuler"></div>
+              <div class="film-strip-band" id="filmStripBand">FILM TRACK • SCROLL TO SCRUB / ZOOM TO INSPECT FRAMES</div>
+              <div class="track-lane" id="trackLane"></div>
+              <div class="playhead-line" id="playheadLine">
+                <div class="playhead-head"></div>
+              </div>
+            </div>
           </div>
-
-          <div class="transport-group">
-            <label class="inline-field">
-              <span>Zoom</span>
-              <input type="range" id="zoomRange" min="40" max="220" value="90" />
-            </label>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
-
-    <!-- Bottom Final Cut Pro-Style Timeline -->
-    <section class="timeline-pane">
-      <div class="timeline-header">
-        <span>TIMELINE TRACK — Drag blocks to move, drag left/right edges to shrink or expand</span>
-        <span id="cueCountLabel">0 cues</span>
-      </div>
-      <div class="timeline-scroll" id="timelineScroll">
-        <div class="timeline-canvas-inner" id="timelineInner">
-          <div class="ruler" id="timelineRuler"></div>
-          <div class="track-lane" id="trackLane"></div>
-          <div class="playhead-line" id="playheadLine">
-            <div class="playhead-head"></div>
-          </div>
-        </div>
-      </div>
-    </section>
   </div>
 
   <!-- Export Modal -->
@@ -742,9 +841,12 @@
       const tcCurrent = document.getElementById('tcCurrent');
       const tcDuration = document.getElementById('tcDuration');
       const zoomRange = document.getElementById('zoomRange');
+      const timelineResizer = document.getElementById('timelineResizer');
+      const timelinePane = document.getElementById('timelinePane');
       const timelineScroll = document.getElementById('timelineScroll');
       const timelineInner = document.getElementById('timelineInner');
       const timelineRuler = document.getElementById('timelineRuler');
+      const filmStripBand = document.getElementById('filmStripBand');
       const trackLane = document.getElementById('trackLane');
       const playheadLine = document.getElementById('playheadLine');
       const exportModal = document.getElementById('exportModal');
@@ -762,6 +864,7 @@
       let lastTs = performance.now();
       let draggedCueIndex = null;
       let timelineDrag = null;
+      let paneResizeState = null;
 
       let cues = [
         { id: 'c1', start: 1.0, end: 4.2, text: 'Welcome to ProSub SRT Maker.' },
@@ -1044,11 +1147,14 @@
       }
 
       function renderTimelineRuler() {
-        const totalWidth = Math.max(timelineScroll.clientWidth, Math.ceil(duration * pxPerSec) + 80);
+        const totalWidth = Math.max(timelineScroll.clientWidth, Math.ceil(duration * pxPerSec) + 120);
         timelineInner.style.width = `${totalWidth}px`;
+        timelineRuler.style.width = `${totalWidth}px`;
+        filmStripBand.style.width = `${totalWidth}px`;
+        trackLane.style.width = `${totalWidth}px`;
         timelineRuler.innerHTML = '';
 
-        const stepSec = pxPerSec >= 120 ? 1 : pxPerSec >= 65 ? 2 : 5;
+        const stepSec = pxPerSec >= 150 ? 1 : pxPerSec >= 75 ? 2 : pxPerSec >= 40 ? 5 : 10;
         for (let s = 0; s <= Math.ceil(duration); s += stepSec) {
           const tick = document.createElement('div');
           tick.className = 'ruler-tick';
@@ -1063,7 +1169,7 @@
 
         cues.forEach((cue) => {
           const leftPx = cue.start * pxPerSec;
-          const widthPx = Math.max(28, (cue.end - cue.start) * pxPerSec);
+          const widthPx = Math.max(24, (cue.end - cue.start) * pxPerSec);
 
           const block = document.createElement('div');
           block.className = 'clip-block';
@@ -1138,7 +1244,44 @@
         updateLiveSubtitle();
       }
 
+      function setZoom(nextZoom, anchorClientX) {
+        const clamped = Math.max(25, Math.min(260, Math.round(nextZoom)));
+        if (clamped === pxPerSec) return;
+
+        const scrollRect = timelineScroll.getBoundingClientRect();
+        const anchorOffset = typeof anchorClientX === 'number'
+          ? Math.max(0, anchorClientX - scrollRect.left)
+          : scrollRect.width / 2;
+        const timeAtAnchor = (timelineScroll.scrollLeft + anchorOffset) / pxPerSec;
+
+        pxPerSec = clamped;
+        zoomRange.value = String(pxPerSec);
+        renderTimelineRuler();
+        renderTimelineClips();
+
+        const maxScrollLeft = Math.max(0, timelineInner.scrollWidth - timelineScroll.clientWidth);
+        timelineScroll.scrollLeft = Math.max(0, Math.min(maxScrollLeft, timeAtAnchor * pxPerSec - anchorOffset));
+      }
+
+      // Vertical drag resizer to expand or shrink bottom timeline pane
+      timelineResizer.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        timelineResizer.classList.add('resizing');
+        paneResizeState = {
+          startY: e.clientY,
+          startHeight: timelinePane.getBoundingClientRect().height
+        };
+      });
+
       window.addEventListener('pointermove', (e) => {
+        if (paneResizeState) {
+          const deltaY = paneResizeState.startY - e.clientY;
+          const maxH = Math.max(120, Math.floor(window.innerHeight * 0.68));
+          const nextH = Math.max(92, Math.min(maxH, paneResizeState.startHeight + deltaY));
+          timelinePane.style.height = `${nextH}px`;
+          return;
+        }
+
         if (!timelineDrag) return;
         const deltaSec = (e.clientX - timelineDrag.startX) / pxPerSec;
         const { mode, cue, origStart, origEnd } = timelineDrag;
@@ -1162,6 +1305,10 @@
       });
 
       window.addEventListener('pointerup', () => {
+        if (paneResizeState) {
+          paneResizeState = null;
+          timelineResizer.classList.remove('resizing');
+        }
         timelineDrag = null;
       });
 
@@ -1172,10 +1319,17 @@
       });
 
       zoomRange.addEventListener('input', () => {
-        pxPerSec = Number(zoomRange.value) || 90;
-        renderTimelineRuler();
-        renderTimelineClips();
+        setZoom(Number(zoomRange.value) || 90);
       });
+
+      // Ctrl/Cmd + Wheel zooms timeline like Final Cut Pro
+      timelineScroll.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.15 : 0.87;
+          setZoom(pxPerSec * factor, e.clientX);
+        }
+      }, { passive: false });
 
       function buildExportOutput(format) {
         const sorted = [...cues].sort((a, b) => a.start - b.start);
@@ -1187,20 +1341,17 @@
         }
 
         if (format === 'crt') {
-          // Caption/Cue Record Text (.crt)
           return sorted
             .map((c, i) => `CUE ${i + 1} [${formatSrtTime(c.start)} --> ${formatSrtTime(c.end)}]\n${c.text}`)
             .join('\n\n');
         }
 
         if (format === 'crt-term') {
-          // CRT Terminal / phosphor scanline subtitle stream (.crt)
           return sorted
             .map((c, i) => `>>> [${formatDisplayTime(c.start)} .. ${formatDisplayTime(c.end)}] #${i + 1}\n$ echo "${c.text.replace(/"/g, '\\"')}"`)
             .join('\n\n');
         }
 
-        // Standard SubRip (.srt)
         return sorted
           .map((c, i) => `${i + 1}\n${formatSrtTime(c.start)} --> ${formatSrtTime(c.end)}\n${c.text}`)
           .join('\n\n') + (sorted.length ? '\n' : '');
